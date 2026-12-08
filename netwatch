@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="/home/axenic/Projects/netwatch"
+SERVICE_DIR="$HOME/.config/systemd/user"
+SERVICE_FILE="$SERVICE_DIR/netwatch.service"
+PORT="${NETWATCH_PORT:-8765}"
+URL="http://127.0.0.1:$PORT"
+
+install_service() {
+    mkdir -p "$SERVICE_DIR"
+    cat > "$SERVICE_FILE" <<EOF
+[Unit]
+Description=NetWatch - Continuous Internet Connection Monitor & Web Dashboard
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=$APP_DIR
+ExecStart=/usr/bin/python3 $APP_DIR/server.py
+ExecStopPost=-/bin/bash -c 'IFACE=\$(ip route show default 2>/dev/null | awk "/default/ {print \\\$5; exit}"); GW=\$(ip route show default 2>/dev/null | awk "/default/ {print \\\$3; exit}"); [ -n "\$IFACE" ] && resolvectl dns "\$IFACE" 1.1.1.1 \${GW:-} 2>/dev/null || true; resolvectl flush-caches 2>/dev/null || true'
+Restart=always
+RestartSec=3
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryMax=256M
+Environment=PYTHONUNBUFFERED=1
+Environment=NETWATCH_PORT=$PORT
+
+[Install]
+WantedBy=default.target
+EOF
+    systemctl --user daemon-reload
+}
+
+detect_net() {
+    IFACE=$(ip route show default 2>/dev/null | awk '/default/ {print $5; exit}')
+    GW_IP=$(ip route show default 2>/dev/null | awk '/default/ {print $3; exit}')
+    if [ -n "$IFACE" ]; then
+        LOCAL_IP=$(ip -4 addr show dev "$IFACE" 2>/dev/null | awk '/inet / {sub(/\/.*/, "", $2); print $2; exit}')
+    else
+        LOCAL_IP=""
+    fi
+}
+
+link_dns() {
+    sleep 0.4
+    detect_net
+    if [ -z "$IFACE" ] || [ -z "$LOCAL_IP" ]; then
+        return 0
+    fi
+    if [ "$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)" -le 53 ]; then
+        resolvectl dns "$IFACE" "$LOCAL_IP" 1.1.1.1 ${GW_IP:-} 2>/dev/null || true
+    else
+        resolvectl dns "$IFACE" "$LOCAL_IP:5354" 1.1.1.1 ${GW_IP:-} 2>/dev/null || true
+    fi
+    resolvectl flush-caches 2>/dev/null || true
+}
+
+unlink_dns() {
+    detect_net
+    if [ -n "$IFACE" ] && [ -n "$GW_IP" ]; then
+        resolvectl dns "$IFACE" "$GW_IP" 2>/dev/null || true
+    fi
+    resolvectl flush-caches 2>/dev/null || true
+}
+
+case "${1:-app}" in
+    app|gui)
+        install_service
+        systemctl --user start netwatch.service 2>/dev/null || true
+        link_dns
+        exec /usr/bin/python3 "$APP_DIR/desktop_app.py"
+        ;;
+    start)
+        install_service
+        systemctl --user start netwatch.service
+        link_dns
+        echo "NetWatch started in the background!"
+        echo "Dashboard URL: $URL"
+        ;;
+    stop)
+        systemctl --user stop netwatch.service 2>/dev/null || pkill -f "$APP_DIR/server.py" 2>/dev/null || true
+        unlink_dns
+        echo "NetWatch stopped."
+        ;;
+    restart)
+        install_service
+        systemctl --user restart netwatch.service
+        link_dns
+        echo "NetWatch restarted! Dashboard URL: $URL"
+        ;;
+    enable)
+        install_service
+        systemctl --user enable --now netwatch.service
+        link_dns
+        echo "NetWatch enabled to start automatically on login and is now running!"
+        echo "Dashboard URL: $URL"
+        ;;
+    disable)
+        systemctl --user disable --now netwatch.service
+        unlink_dns
+        echo "NetWatch auto-start disabled and service stopped."
+        ;;
+    status)
+        if systemctl --user is-active --quiet netwatch.service 2>/dev/null; then
+            echo "NetWatch is RUNNING (systemd user service)"
+            echo "Dashboard: $URL"
+            systemctl --user status netwatch.service --no-pager | head -n 12
+        elif pgrep -f "$APP_DIR/server.py" >/dev/null 2>&1; then
+            echo "NetWatch is RUNNING (standalone process)"
+            echo "Dashboard: $URL"
+        else
+            echo "NetWatch is STOPPED."
+            echo "Run '$0 start' or '$0 enable' to launch it."
+        fi
+        ;;
+    open|web)
+        xdg-open "$URL" >/dev/null 2>&1 &
+        echo "Opened $URL in your browser."
+        ;;
+    enable-dns)
+        echo "Unlocking port 53 and allowing LAN DNS & Remote Dashboard access through UFW firewall..."
+        sudo sh -c "echo 'net.ipv4.ip_unprivileged_port_start=53' > /etc/sysctl.d/99-netwatch-dns.conf && sysctl -w net.ipv4.ip_unprivileged_port_start=53 && (ufw allow from 192.168.0.0/16 to any port 53 proto udp || true) && (ufw allow from 192.168.0.0/16 to any port 53 proto tcp || true) && (ufw allow from 192.168.0.0/16 to any port $PORT proto tcp || true) && (ufw allow from 10.0.0.0/8 to any port 53 proto udp || true) && (ufw allow from 10.0.0.0/8 to any port 53 proto tcp || true) && (ufw allow from 10.0.0.0/8 to any port $PORT proto tcp || true)"
+        systemctl --user restart netwatch.service
+        link_dns
+        echo "Parental Control DNS server is now active on port 53!"
+        ;;
+    install)
+        exec "$APP_DIR/install.sh"
+        ;;
+    uninstall)
+        systemctl --user disable --now netwatch.service 2>/dev/null || true
+        rm -f "$SERVICE_FILE"
+        rm -f "$HOME/.local/share/applications/netwatch.desktop"
+        rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/netwatch.svg"
+        rm -f "$HOME/.local/bin/netwatch"
+        systemctl --user daemon-reload 2>/dev/null || true
+        echo "NetWatch uninstalled from desktop menu and systemd."
+        ;;
+    *)
+        echo "Usage: netwatch {app|gui|start|stop|restart|enable|disable|status|open|web|enable-dns|install|uninstall}"
+        exit 1
+        ;;
+esac

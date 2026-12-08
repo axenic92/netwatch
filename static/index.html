@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetWatch — Network Operations &amp; Home Wi-Fi Control</title>
+  <link rel="icon" type="image/svg+xml" href="/netwatch.svg?v=29" />
+  <link rel="stylesheet" href="/style.css?v=29" />
+</head>
+<body>
+  <div class="workspace-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="brand" id="brandRefreshBtn" title="Click to reload NetWatch">
+        <div class="brand-logo">
+          <img src="/netwatch.svg?v=29" alt="NetWatch Logo" class="brand-svg-icon" />
+          <div class="pulse-dot" id="liveDot"></div>
+        </div>
+        <div class="brand-text">
+          <h1>NetWatch</h1>
+          <p class="subtitle">Network Command Center</p>
+        </div>
+      </div>
+
+      <!-- Categorized Primary Navigation -->
+      <div class="nav-group">
+        <div class="nav-group-label">Traffic &amp; Telemetry</div>
+        <nav class="nav-list">
+          <button class="nav-btn active" data-section="monitor" data-target-tab="apps">
+            <span class="nav-icon">📡</span>
+            <span class="nav-text">Live Traffic</span>
+            <span class="badge" id="badgeApps">0</span>
+          </button>
+          <button class="nav-btn" data-section="usage" data-target-tab="usage">
+            <span class="nav-icon">📊</span>
+            <span class="nav-text">Data Usage &amp; Caps</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Home Network &amp; Wi-Fi</div>
+        <nav class="nav-list">
+          <button class="nav-btn" data-section="lan" data-target-tab="lan">
+            <span class="nav-icon">🛜</span>
+            <span class="nav-text">Wi-Fi &amp; Routers</span>
+            <span class="badge badge-emerald" id="badgeLan">0</span>
+          </button>
+          <button class="nav-btn" data-section="parental" data-target-tab="parental">
+            <span class="nav-icon">🛡️</span>
+            <span class="nav-text">Parental &amp; DNS</span>
+            <span class="badge badge-amber" id="parentalSummaryCount">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Diagnostics &amp; Security</div>
+        <nav class="nav-list">
+          <button class="nav-btn" data-section="speedtest" data-target-tab="speedtest">
+            <span class="nav-icon">⚡</span>
+            <span class="nav-text">Speedtest</span>
+          </button>
+          <button class="nav-btn" data-section="toolkit" data-target-tab="toolkit">
+            <span class="nav-icon">🩺</span>
+            <span class="nav-text">Diagnostics &amp; Ports</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Quick Network Health Card -->
+      <div class="sidebar-health-card">
+        <div class="sh-row">
+          <span class="sh-label">Gateway</span>
+          <strong class="sh-val" id="sidebarGatewayIp">192.168.1.254</strong>
+        </div>
+        <div class="sh-row">
+          <span class="sh-label">Threat Shield</span>
+          <span class="sh-status online" id="sidebarShieldBadge">Protected</span>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <a href="/remote" class="sidebar-link" title="Open PIN-protected Mobile Parent Remote">
+          <span>📱</span> <span>Mobile Parent Remote</span>
+        </a>
+        <a href="/blocked?domain=tiktok.com" class="sidebar-link" title="Preview Kid Blocked Page &amp; Reward Code Redemption">
+          <span>🙋</span> <span>Kid Block Page Preview</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="workspace-main">
+      <!-- Sleek Top Command Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="view-title-row">
+            <h2 class="active-view-title" id="activeViewTitle">Live Traffic Monitor</h2>
+            <span class="live-status-chip" id="liveStatusChip">● LIVE</span>
+          </div>
+          <div class="plain-english-banner" id="plainBanner">
+            Scanning active internet connections...
+          </div>
+        </div>
+
+        <div class="controls">
+          <!-- Always-Visible Mini Speed Pill -->
+          <div class="mini-telemetry-pill" title="Live Bandwidth (Download / Upload)">
+            <span class="down-color" id="topMiniDown">↓ 0 B/s</span>
+            <span class="pill-sep">•</span>
+            <span class="up-color" id="topMiniUp">↑ 0 B/s</span>
+          </div>
+
+          <div class="search-box">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="searchInput" placeholder="Filter app, device, domain, MAC, or IP... ( / )" />
+            <button id="clearSearchBtn" class="clear-btn hidden" title="Clear filter">✕</button>
+          </div>
+
+          <button id="pauseBtn" class="btn-secondary" title="Pause or resume live telemetry polling">⏸ Pause</button>
+
+          <details class="settings-popover">
+            <summary class="btn-secondary settings-trigger" title="Theme, Sort &amp; Filter Options">⚙ Preferences</summary>
+            <div class="settings-menu">
+              <div class="settings-menu-title">Appearance &amp; Theme</div>
+              <div class="theme-switcher-row">
+                <button type="button" class="theme-chip active" data-set-theme="obsidian">🌌 Obsidian</button>
+                <button type="button" class="theme-chip" data-set-theme="emerald">🌲 Emerald</button>
+                <button type="button" class="theme-chip" data-set-theme="daylight">☀️ Daylight</button>
+              </div>
+
+              <div class="settings-menu-title" style="margin-top:4px">Telemetry Preferences</div>
+              <div class="settings-row">
+                <span>Sort Order</span>
+                <select id="sortSelect" class="time-input">
+                  <option value="total" selected>Total Data</option>
+                  <option value="speed">Live Speed</option>
+                  <option value="name">Name (A–Z)</option>
+                </select>
+              </div>
+              <div class="settings-row">
+                <span>Refresh Rate</span>
+                <select id="refreshSelect" class="time-input">
+                  <option value="3000">3s (Fast)</option>
+                  <option value="5000" selected>5s (Balanced)</option>
+                  <option value="10000">10s</option>
+                  <option value="30000">30s</option>
+                </select>
+              </div>
+              <label class="settings-check">
+                <input type="checkbox" id="loopbackToggle" />
+                <span>Show Localhost (127.0.0.1)</span>
+              </label>
+              <label class="settings-check">
+                <input type="checkbox" id="threatShieldToggle" checked />
+                <span>🛡️ Auto Threat Shield (C2/Malware)</span>
+              </label>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <!-- Telemetry Ribbon (Visible on Live Traffic Views) -->
+      <div id="liveOverviewSection">
+        <section class="telemetry-strip">
+          <div class="telemetry-metrics">
+            <div class="t-metric">
+              <div class="t-metric-top">
+                <span class="t-label">Download Rate</span>
+                <span class="t-icon down-badge">↓</span>
+              </div>
+              <strong class="t-val down-color" id="kpiDownSpeed">0 B/s</strong>
+              <span class="t-sub">Session Recv: <strong id="kpiTotalRecv">0 B</strong></span>
+            </div>
+            <div class="t-metric">
+              <div class="t-metric-top">
+                <span class="t-label">Upload Rate</span>
+                <span class="t-icon up-badge">↑</span>
+              </div>
+              <strong class="t-val up-color" id="kpiUpSpeed">0 B/s</strong>
+              <span class="t-sub">Session Sent: <strong id="kpiTotalSent">0 B</strong></span>
+            </div>
+            <div class="t-metric">
+              <div class="t-metric-top">
+                <span class="t-label">Active Processes</span>
+                <span class="t-icon accent-badge">⚡</span>
+              </div>
+              <strong class="t-val" id="kpiAppsCount">0 Apps</strong>
+              <span class="t-sub"><strong id="kpiConnsCount">0</strong> sockets • <strong id="kpiDestsCount">0</strong> hosts</span>
+            </div>
+            <div class="t-metric">
+              <div class="t-metric-top">
+                <span class="t-label">Network Latency</span>
+                <span class="t-icon">⏱</span>
+              </div>
+              <strong class="t-val" id="kpiAvgRtt">—</strong>
+              <span class="t-sub" id="kpiRttSub">Best round-trip ping</span>
+            </div>
+          </div>
+
+          <div class="telemetry-chart">
+            <div class="chart-header">
+              <span class="chart-title">60-Second Real-Time Throughput</span>
+              <div class="chart-legend">
+                <span class="legend-item"><i class="dot down-bg"></i> Download</span>
+                <span class="legend-item"><i class="dot up-bg"></i> Upload</span>
+              </div>
+            </div>
+            <canvas id="trafficCanvas" width="480" height="64"></canvas>
+          </div>
+        </section>
+
+        <!-- Sub-Navigation Bar for Live Traffic -->
+        <div class="subtabs-bar-wrap">
+          <div class="subtabs-bar" id="trafficSubtabsBar">
+            <button class="tab-btn active" data-tab="apps">
+              <span>📦 Applications</span> <span class="badge" id="badgeAppsSub">0</span>
+            </button>
+            <button class="tab-btn" data-tab="connections">
+              <span>🔌 Active Connections</span> <span class="badge" id="badgeConns">0</span>
+            </button>
+            <button class="tab-btn" data-tab="destinations">
+              <span>🌍 Geo-Firewall &amp; Servers</span> <span class="badge" id="badgeDests">0</span>
+            </button>
+            <button class="tab-btn" data-tab="history">
+              <span>🕒 Connection Log</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content Area + Slide-Over Inspector Drawer -->
+      <div class="content-area">
+        <main class="main-panel">
+          <!-- VIEW 1: BY APPLICATION -->
+          <section id="tab-apps" class="tab-view active">
+            <div id="appsContainer" class="apps-grid"></div>
+          </section>
+
+          <!-- VIEW 2: LIVE CONNECTIONS -->
+          <section id="tab-connections" class="tab-view">
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Application &amp; PID</th>
+                    <th>Protocol</th>
+                    <th>Destination Organization &amp; Host</th>
+                    <th>Geo Location</th>
+                    <th class="num">Upload ↑</th>
+                    <th class="num">Download ↓</th>
+                    <th class="num">Session Data</th>
+                    <th class="num">Latency</th>
+                  </tr>
+                </thead>
+                <tbody id="connectionsTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- VIEW 3: SERVERS & GEO-IP FIREWALL -->
+          <section id="tab-destinations" class="tab-view">
+            <div class="parental-card" style="margin-top:0;margin-bottom:14px">
+              <div class="parental-top">
+                <div>
+                  <div class="lan-title">🌍 Country Geo-IP Firewall &amp; Threat Shield</div>
+                  <div class="lan-subtitle">Click any country pill below to block or allow all traffic to and from that jurisdiction</div>
+                </div>
+                <div class="custom-block-box">
+                  <input type="text" id="blockCountryInput" placeholder="ISO Code (e.g. RU, CN)" style="width:165px" maxlength="4" />
+                  <button id="addBlockCountryBtn" class="btn-primary-sm">Block Country</button>
+                </div>
+              </div>
+              <div id="geoCountriesBar" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+              <div id="threatAlertsBanner" class="blocked-activity-box hidden"></div>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Organization &amp; ASN</th>
+                    <th>Remote Hostname / IP</th>
+                    <th>Location</th>
+                    <th>Local Applications</th>
+                    <th>Services</th>
+                    <th class="num">Live Rate</th>
+                    <th class="num">Sent ↑</th>
+                    <th class="num">Received ↓</th>
+                  </tr>
+                </thead>
+                <tbody id="destinationsTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- VIEW 4: CONNECTION LOG -->
+          <section id="tab-history" class="tab-view">
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Last Active</th>
+                    <th>Application</th>
+                    <th>Service &amp; Port</th>
+                    <th>Remote Server</th>
+                    <th>Location</th>
+                    <th class="num">Sent ↑</th>
+                    <th class="num">Received ↓</th>
+                    <th>State</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- VIEW 5: WI-FI & LAN DEVICES -->
+          <section id="tab-lan" class="tab-view">
+            <div class="lan-header-card">
+              <div>
+                <div class="lan-title" id="lanRouterTitle">Home Network Topology</div>
+                <div class="lan-subtitle" id="lanScanMeta">Click any device to inspect its websites, services, router assignment, and parental controls</div>
+              </div>
+              <div class="header-actions-group">
+                <button id="toggleRouterSetupBtn" class="btn-secondary" title="Configure Main Gateway &amp; Bridged AP Logins">🛜 Routers Setup</button>
+                <button class="btn-secondary" onclick="window.activateNetWatchView('parental')">🛡️ Parental Rules</button>
+                <button id="scanLanBtn" class="btn-speedtest" style="width:auto;padding:8px 16px">↻ Scan Wi-Fi</button>
+              </div>
+            </div>
+
+            <!-- Router Nodes Bar & Collapsible Router Login Setup -->
+            <div id="routersTopologyBar" class="parental-card" style="margin-top:12px;padding:12px 16px"></div>
+            <div id="routerSetupPanel" class="parental-card hidden" style="margin-top:12px;padding:16px"></div>
+
+            <div id="arpSpoofBanner" class="blocked-activity-box hidden" style="margin-top:12px;background:rgba(244,63,94,0.14);border:1px solid #f43f5e;border-radius:10px;padding:12px 14px;color:#fda4af;font-weight:600"></div>
+
+            <!-- Quick Filter Pills for Stationary / Huawei / Gateway Devices -->
+            <div class="lan-filter-toolbar">
+              <div class="lan-filter-pills" id="lanFilterPills">
+                <button class="lan-filter-btn active" data-lan-filter="all">All Devices</button>
+                <button class="lan-filter-btn" data-lan-filter="online">● Online Only</button>
+                <button class="lan-filter-btn" data-lan-filter="static">📺 Static (TV / PC / IoT)</button>
+                <button class="lan-filter-btn" data-lan-filter="huawei">🛜 On Huawei BE3</button>
+                <button class="lan-filter-btn" data-lan-filter="forced_huawei">🔒 Pinned to Huawei</button>
+                <button class="lan-filter-btn" data-lan-filter="gateway">🏠 On FiberGateway</button>
+                <button class="lan-filter-btn" data-lan-filter="mobile">📱 Phones</button>
+              </div>
+              <div id="devicePresenceSection" class="presence-inline-strip hidden"></div>
+            </div>
+
+            <div class="table-wrapper" style="margin-top:10px">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Device &amp; Type</th>
+                    <th>Connected Router / AP</th>
+                    <th>IPv4 Address</th>
+                    <th>Manufacturer</th>
+                    <th>MAC Address</th>
+                    <th class="num">Ping</th>
+                    <th>Last Seen</th>
+                    <th class="num">Quick Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="lanTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- VIEW 6: PARENTAL CONTROL -->
+          <section id="tab-parental" class="tab-view">
+            <div class="lan-header-card">
+              <div>
+                <div class="lan-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span>🛡️ Family DNS &amp; Parental Control</span>
+                  <span id="globalPauseStatusBadge" class="status-pill online">● Active</span>
+                  <span id="bedtimeActiveBadge" class="blocked-tag hidden">🌙 Bedtime</span>
+                  <span id="homeworkActiveBadge" class="blocked-tag hidden">📚 Homework</span>
+                  <span id="studyModeActiveBadge" class="blocked-tag hidden" style="background:rgba(16,185,129,0.2);border-color:#10b981;color:#6ee7b7">🎓 Study Mode</span>
+                  <span id="screenLimitActiveBadge" class="blocked-tag hidden">⏱️ Limit Reached</span>
+                </div>
+                <div class="lan-subtitle" id="parentalDnsStatus">Checking DNS filter status...</div>
+              </div>
+              <div class="parental-actions">
+                <button id="generateRewardCodeBtn" class="btn-secondary" title="Generate a 1-time Chore/Study Reward Code">🎁 Reward Code</button>
+                <button id="backupConfigBtn" class="btn-secondary" title="Export or Restore Parental Control settings">💾 Backup / Restore</button>
+                <button id="enablePort53Btn" class="btn-primary-sm hidden">Activate Wi-Fi DNS</button>
+                <button id="pinLockBtn" class="btn-secondary" title="Lock Parental Controls with a 4-digit PIN">🔓 PIN Lock</button>
+              </div>
+            </div>
+
+            <div id="unlockRequestsBanner" class="parental-card hidden" style="background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.45);padding:12px 16px"></div>
+
+            <div class="subtabs-bar-wrap">
+              <div class="subtabs-bar" id="parentalSubtabsBar">
+                <button class="subtab-btn active" data-ptab="psec-overview">🛡️ Shields &amp; Screen Quota</button>
+                <button class="subtab-btn" data-ptab="psec-blocker">🚫 App &amp; Website Blocker</button>
+                <button class="subtab-btn" data-ptab="psec-schedules">🌙 Schedules &amp; Profiles</button>
+                <button class="subtab-btn" data-ptab="psec-reports" id="openReportCardBtn">📈 Activity Report &amp; Alerts</button>
+              </div>
+            </div>
+
+            <!-- PARENTAL SUB-TAB 1: OVERVIEW & QUOTAS -->
+            <div id="psec-overview" class="psec-panel active">
+              <div class="psec-grid-2">
+                <div class="parental-card" style="margin-top:0">
+                  <div class="card-section-header">
+                    <div>
+                      <div class="lan-title" style="font-size:14.5px">⏸️ Instant Internet Pause</div>
+                      <div class="lan-subtitle">Temporarily suspend internet access across all family devices</div>
+                    </div>
+                  </div>
+                  <div class="quick-pause-bar">
+                    <button class="btn-mini global-pause-btn" data-mins="15">⏸ 15 Mins</button>
+                    <button class="btn-mini global-pause-btn" data-mins="30">⏸ 30 Mins</button>
+                    <button class="btn-mini global-pause-btn" data-mins="60">⏸ 1 Hour</button>
+                    <button class="btn-mini global-pause-btn" data-mins="99999">⏸ Until Resumed</button>
+                    <button class="btn-mini global-pause-btn hidden" id="globalResumeBtn" data-mins="0" style="border-color:var(--down-color);color:var(--down-color)">▶ Resume Internet Now</button>
+                  </div>
+
+                  <div class="lan-title" style="font-size:14.5px;margin-top:6px">🛡️ Network Protection Shields</div>
+                  <div class="shield-switches-list">
+                    <label class="shield-switch-row">
+                      <div>
+                        <strong>🧹 Block Ads, Trackers &amp; Telemetry</strong>
+                        <span>Blocks ad networks, tracking pixels, and analytics domains</span>
+                      </div>
+                      <input type="checkbox" id="adblockToggle" />
+                    </label>
+                    <label class="shield-switch-row">
+                      <div>
+                        <strong>🔍 Enforce Strict SafeSearch</strong>
+                        <span>Forces SafeSearch on Google, Bing, DuckDuckGo &amp; YouTube Restricted Mode</span>
+                      </div>
+                      <input type="checkbox" id="safeSearchToggle" />
+                    </label>
+                    <label class="shield-switch-row">
+                      <div>
+                        <strong>🔞 Block 18+ Adult Content</strong>
+                        <span>Filters adult and explicit domains via Cloudflare Family DNS</span>
+                      </div>
+                      <input type="checkbox" id="familySafeToggle" />
+                    </label>
+                    <label class="shield-switch-row">
+                      <div>
+                        <strong>🚫 Block VPN, Proxy &amp; DoH Bypass</strong>
+                        <span>Prevents bypassing parental rules using encrypted DNS or VPN endpoints</span>
+                      </div>
+                      <input type="checkbox" id="vpnDohToggle" />
+                    </label>
+                    <label class="shield-switch-row">
+                      <div>
+                        <strong>🎓 Study-Only Whitelist Mode</strong>
+                        <span>Blocks all entertainment/social traffic except approved educational domains</span>
+                      </div>
+                      <input type="checkbox" id="studyModeToggle" />
+                    </label>
+                  </div>
+                </div>
+
+                <div class="parental-card" style="margin-top:0">
+                  <div class="lan-title" style="font-size:14.5px">⏱️ Daily Screen-Time Quota</div>
+                  <div class="lan-subtitle" style="margin-top:-4px">Automatically pauses gaming, video streaming, and social apps when daily quota is reached</div>
+
+                  <div class="schedule-box" style="gap:12px;padding:14px">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <span class="preset-label">Active Screen Time Today:</span>
+                      <strong id="globalScreenTimeUsed" style="color:var(--down-color);font-size:15px;font-family:var(--mono)">0m used today</strong>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <label class="select-pill" style="flex:1;justify-content:space-between">
+                        <span>Daily Limit:</span>
+                        <select id="globalScreenLimitSelect">
+                          <option value="0">Unlimited</option>
+                          <option value="30">30 mins / day</option>
+                          <option value="60">1 hour / day</option>
+                          <option value="90">1.5 hours / day</option>
+                          <option value="120">2 hours / day</option>
+                          <option value="180">3 hours / day</option>
+                        </select>
+                      </label>
+                      <button id="globalPauseScreenTimeBtn" class="btn-mini" title="Pause or resume counting today's screen-time countdown">⏸ Pause Timer</button>
+                      <button class="btn-mini bonus-time-btn" data-mins="15">+15m Bonus</button>
+                      <button class="btn-mini bonus-time-btn" data-mins="30">+30m Bonus</button>
+                    </div>
+                  </div>
+
+                  <div id="rewardCodesBar" class="blocked-domains-bar hidden"></div>
+                  <div id="tempUnblocksBar" class="blocked-domains-bar hidden"></div>
+
+                  <div class="schedule-box" style="margin-top:auto">
+                    <div class="cell-secondary" style="font-family:var(--font);line-height:1.5">
+                      💡 <strong>Per-Device &amp; Router Controls:</strong> Open <a href="#" onclick="window.activateNetWatchView('lan');return false;" style="color:var(--accent);font-weight:600">Wi-Fi &amp; Routers</a> and click any TV, PC, phone, or console to set individual limits or pin stationary devices to your Huawei router.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PARENTAL SUB-TAB 2: APP & WEBSITE BLOCKER -->
+            <div id="psec-blocker" class="psec-panel">
+              <div class="parental-card" style="margin-top:0">
+                <div class="parental-top">
+                  <div>
+                    <div class="lan-title" style="font-size:14.5px">🚫 1-Click App &amp; Website Blocker + Allowance Timer</div>
+                    <div class="lan-subtitle">Choose an action below (Block or Allow for X mins, then auto-block) and click any app chip or enter a website</div>
+                  </div>
+                  <div class="custom-block-box" style="flex-wrap:wrap">
+                    <label class="select-pill" title="Apply this rule or countdown timer to the entire network or to one specific device">
+                      <span>📱 Device:</span>
+                      <select id="blockerTargetDeviceSelect">
+                        <option value="" selected>🌐 All Network Devices</option>
+                      </select>
+                    </label>
+                    <label class="select-pill" title="Choose whether to block immediately or grant a countdown timer that automatically blocks when time runs out">
+                      <span>⏱️ Timer:</span>
+                      <select id="blockDurationSelect">
+                        <option value="allow:15">⏳ Allow for 15m (then block)</option>
+                        <option value="allow:30" selected>⏳ Allow for 30m (then block)</option>
+                        <option value="allow:45">⏳ Allow for 45m (then block)</option>
+                        <option value="allow:60">⏳ Allow for 1h (then block)</option>
+                        <option value="allow:120">⏳ Allow for 2h (then block)</option>
+                        <option value="allow:custom">⏳ Allow Custom Mins (then block)...</option>
+                        <option value="block:0">🚫 Block Forever (Until Unblocked)</option>
+                        <option value="block:15">🚫 Block for 15m (then allow)</option>
+                        <option value="block:30">🚫 Block for 30m (then allow)</option>
+                        <option value="block:60">🚫 Block for 1h (then allow)</option>
+                        <option value="block:120">🚫 Block for 2h (then allow)</option>
+                        <option value="block:240">🚫 Block for 4h (then allow)</option>
+                        <option value="block:1440">🚫 Block for 24h (then allow)</option>
+                        <option value="block:custom">🚫 Block Custom Mins...</option>
+                      </select>
+                    </label>
+                    <input type="text" id="blockDomainInput" placeholder="Website or app (e.g. youtube.com)" />
+                    <button id="addBlockDomainBtn" class="btn-primary-sm">Start Timer / Block</button>
+                  </div>
+                </div>
+
+                <div class="schedule-box" style="gap:10px">
+                  <div class="preset-label" style="font-weight:600;color:var(--text-main)">Social Media, Short Video &amp; Chat</div>
+                  <div class="preset-group">
+                    <button class="preset-chip" data-preset="tiktok">TikTok</button>
+                    <button class="preset-chip" data-preset="youtube">YouTube</button>
+                    <button class="preset-chip" data-preset="instagram">Instagram</button>
+                    <button class="preset-chip" data-preset="snapchat">Snapchat</button>
+                    <button class="preset-chip" data-preset="discord">Discord</button>
+                    <button class="preset-chip" data-preset="facebook">Facebook</button>
+                    <button class="preset-chip" data-preset="twitter">X / Twitter</button>
+                    <button class="preset-chip" data-preset="reddit">Reddit</button>
+                    <button class="preset-chip" data-preset="whatsapp">WhatsApp</button>
+                    <button class="preset-chip" data-preset="telegram">Telegram</button>
+                    <button class="preset-chip" data-preset="twitch">Twitch</button>
+                  </div>
+                </div>
+
+                <div class="schedule-box" style="gap:10px">
+                  <div class="preset-label" style="font-weight:600;color:var(--text-main)">Games, Streaming &amp; Restricted Categories</div>
+                  <div class="preset-group">
+                    <button class="preset-chip" data-preset="roblox">Roblox</button>
+                    <button class="preset-chip" data-preset="fortnite">Fortnite / Epic</button>
+                    <button class="preset-chip" data-preset="minecraft">Minecraft</button>
+                    <button class="preset-chip" data-preset="steam">Steam</button>
+                    <button class="preset-chip" data-preset="riot">Riot / Valorant</button>
+                    <button class="preset-chip" data-preset="netflix">Netflix</button>
+                    <button class="preset-chip" data-preset="disney">Disney+</button>
+                    <button class="preset-chip" data-preset="jellyfin">Jellyfin / Plex</button>
+                    <button class="preset-chip" data-preset="chatgpt">AI / ChatGPT</button>
+                    <button class="preset-chip" data-preset="gambling">Gambling &amp; Betting</button>
+                  </div>
+                </div>
+
+                <div id="activeAllowanceTimersBar" class="blocked-domains-bar hidden" style="background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.4)"></div>
+                <div id="blockedDomainsBar" class="blocked-domains-bar hidden"></div>
+
+                <div class="schedule-box">
+                  <div class="schedule-box-header">
+                    <strong>🎓 Study-Mode Allowed Domains</strong>
+                    <span class="cell-secondary">Wikipedia, Khan Academy, Google Docs, .edu built-in</span>
+                  </div>
+                  <div class="custom-block-box" style="width:100%;margin-bottom:6px">
+                    <input type="text" id="whitelistDomainInput" style="flex:1;width:auto" placeholder="Allow school domain in Study Mode (e.g. school.org)" />
+                    <button id="addWhitelistBtn" class="btn-mini">Allow Domain</button>
+                  </div>
+                  <div id="customWhitelistTags" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PARENTAL SUB-TAB 3: SCHEDULES & PROFILES -->
+            <div id="psec-schedules" class="psec-panel">
+              <div class="psec-grid-2">
+                <div class="parental-card" style="margin-top:0">
+                  <div class="schedule-box-header">
+                    <label class="toggle-pill" style="padding:5px 12px">
+                      <input type="checkbox" id="bedtimeToggle" />
+                      <strong>🌙 Bedtime Schedule (Pause All Internet)</strong>
+                    </label>
+                  </div>
+                  <div class="schedule-box" style="gap:10px">
+                    <div class="schedule-time-row">
+                      <span style="min-width:130px">School Nights:</span>
+                      <input type="time" id="bedtimeStart" value="22:00" class="time-input" />
+                      <span>to</span>
+                      <input type="time" id="bedtimeEnd" value="07:00" class="time-input" />
+                    </div>
+                    <div class="schedule-time-row">
+                      <span style="min-width:130px">Weekends:</span>
+                      <input type="time" id="bedtimeWeekendStart" value="23:30" class="time-input" />
+                      <span>to</span>
+                      <input type="time" id="bedtimeWeekendEnd" value="08:30" class="time-input" />
+                    </div>
+                    <div>
+                      <button id="saveBedtimeBtn" class="btn-primary-sm">Save Bedtime Schedule</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="parental-card" style="margin-top:0">
+                  <div class="schedule-box-header">
+                    <label class="toggle-pill" style="padding:5px 12px">
+                      <input type="checkbox" id="homeworkToggle" />
+                      <strong>📚 Homework Hours (Block Games &amp; Social)</strong>
+                    </label>
+                  </div>
+                  <div class="schedule-box" style="gap:10px">
+                    <div class="schedule-time-row">
+                      <span>Daily Window:</span>
+                      <input type="time" id="homeworkStart" value="15:00" class="time-input" />
+                      <span>to</span>
+                      <input type="time" id="homeworkEnd" value="17:30" class="time-input" />
+                    </div>
+                    <div class="schedule-time-row">
+                      <label class="toggle-pill" style="padding:4px 10px">
+                        <input type="checkbox" id="homeworkWeekendToggle" />
+                        <span>Include Weekends</span>
+                      </label>
+                      <button id="saveHomeworkBtn" class="btn-primary-sm">Save Homework Window</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="parental-card">
+                <div class="parental-top">
+                  <div>
+                    <div class="lan-title" style="font-size:14.5px">👨‍👩‍👧‍👦 Family &amp; Child Profiles</div>
+                    <div class="lan-subtitle">Group multiple devices under one shared daily screen-time quota</div>
+                  </div>
+                  <button id="addFamilyProfileBtn" class="btn-secondary">+ New Profile</button>
+                </div>
+                <div id="familyProfilesBar" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+              </div>
+            </div>
+
+            <!-- PARENTAL SUB-TAB 4: REPORT CARD & SAFETY ALERTS -->
+            <div id="psec-reports" class="psec-panel">
+              <div id="familyReportCardPanel" class="parental-card" style="margin-top:0">
+                <div class="cell-secondary">Loading 7-day activity summary and 24-hour heatmap...</div>
+              </div>
+
+              <div class="parental-card">
+                <div class="lan-title" style="font-size:14.5px">🔔 Safety Keyword Watchlist &amp; Webhook Alerts</div>
+                <div class="psec-grid-2">
+                  <div class="schedule-box">
+                    <div class="preset-label" style="margin-bottom:6px">Alert on Domain Keywords:</div>
+                    <div class="custom-block-box" style="width:100%;margin-bottom:8px">
+                      <input type="text" id="watchKeywordInput" style="flex:1;width:auto" placeholder="Keyword (e.g. casino, omegle)" />
+                      <button id="addWatchKeywordBtn" class="btn-mini">Add Keyword</button>
+                    </div>
+                    <div id="customWatchKeywordTags" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+                  </div>
+
+                  <div class="schedule-box">
+                    <div class="preset-label" style="margin-bottom:6px">Phone Notification Webhook:</div>
+                    <div class="custom-block-box" style="width:100%">
+                      <input type="text" id="webhookUrlInput" style="flex:1;width:auto" placeholder="https://ntfy.sh/topic or Discord Webhook" />
+                      <button id="saveWebhookBtn" class="btn-mini">Save Webhook</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="safetyAlertsSection" class="blocked-activity-box hidden"></div>
+                <div id="blockedActivitySection" class="blocked-activity-box hidden"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 7: DATA USAGE LEDGER -->
+          <section id="tab-usage" class="tab-view">
+            <div class="parental-card" style="margin-top:0;margin-bottom:14px">
+              <div class="parental-top">
+                <div>
+                  <div class="lan-title">📊 Bandwidth Data Caps &amp; Alerts</div>
+                  <div class="lan-subtitle" id="usageCapsStatusText">Configure optional daily or 30-day data thresholds with desktop alerts at 80% and 100%</div>
+                </div>
+                <div class="custom-block-box" style="flex-wrap:wrap">
+                  <span class="preset-label">Daily Cap (MB):</span>
+                  <input type="number" id="dailyCapInput" placeholder="0 = Unlimited" style="width:115px" min="0" />
+                  <span class="preset-label">30-Day Cap (MB):</span>
+                  <input type="number" id="monthlyCapInput" placeholder="0 = Unlimited" style="width:115px" min="0" />
+                  <button id="saveDataCapsBtn" class="btn-primary-sm">Save Caps</button>
+                </div>
+              </div>
+              <div id="dataCapProgressSection" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+                    <span>Daily Cap Progress</span>
+                    <strong id="dailyCapPctLabel">0%</strong>
+                  </div>
+                  <div class="st-progress-track" style="margin-bottom:0"><div class="st-progress-bar" id="dailyCapBar" style="width:0%"></div></div>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+                    <span>30-Day Cap Progress</span>
+                    <strong id="monthlyCapPctLabel">0%</strong>
+                  </div>
+                  <div class="st-progress-track" style="margin-bottom:0"><div class="st-progress-bar" id="monthlyCapBar" style="width:0%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-cards" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+              <div class="kpi-card">
+                <div class="kpi-label">Today's Total Traffic</div>
+                <div class="kpi-value down-color" id="usageTodayTotal">0 B</div>
+                <div class="kpi-sub">↑ <span id="usageTodaySent">0 B</span> • ↓ <span id="usageTodayRecv">0 B</span></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Last 7 Days</div>
+                <div class="kpi-value" id="usage7dTotal">0 B</div>
+                <div class="kpi-sub">↑ <span id="usage7dSent">0 B</span> • ↓ <span id="usage7dRecv">0 B</span></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Last 30 Days</div>
+                <div class="kpi-value up-color" id="usage30dTotal">0 B</div>
+                <div class="kpi-sub">↑ <span id="usage30dSent">0 B</span> • ↓ <span id="usage30dRecv">0 B</span></div>
+              </div>
+            </div>
+
+            <div class="psec-grid-2" style="margin-bottom:14px">
+              <div>
+                <h3 class="section-heading">Top Applications Today</h3>
+                <div class="table-wrapper">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Application</th>
+                        <th class="num">Sent ↑</th>
+                        <th class="num">Received ↓</th>
+                        <th class="num">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody id="usageAppsTodayBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="section-heading">30-Day Application Totals</h3>
+                <div class="table-wrapper">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Application</th>
+                        <th class="num">Sent ↑</th>
+                        <th class="num">Received ↓</th>
+                        <th class="num">30d Total</th>
+                      </tr>
+                    </thead>
+                    <tbody id="usageApps30dBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="section-heading">Daily Traffic Ledger (Last 30 Days)</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th class="num">Uploaded ↑</th>
+                      <th class="num">Downloaded ↓</th>
+                      <th class="num">Total Volume</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usageDailyBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- Sub-Tabs Switcher for Speed & Tools Section -->
+          <div class="subtabs-bar-wrap hidden" id="toolsSubtabsBar" style="margin-bottom:14px">
+            <div class="subtabs-bar">
+              <button class="tab-btn active" data-tab="speedtest">⚡ Bandwidth Speedtest</button>
+              <button class="tab-btn" data-tab="toolkit">🩺 Diagnostics, Traceroute &amp; Open Ports</button>
+            </div>
+          </div>
+
+          <!-- VIEW 8: DIAGNOSTICS & OPEN PORTS TOOLKIT -->
+          <section id="tab-toolkit" class="tab-view">
+            <div class="kpi-cards" style="grid-template-columns:repeat(2,1fr);margin-bottom:14px">
+              <div class="kpi-card">
+                <div class="kpi-label">Local Gateway Ping (<span id="diagGwIp">192.168.1.254</span>)</div>
+                <div class="kpi-value down-color" id="diagGwRtt">—</div>
+                <div class="kpi-sub">Packet Loss: <strong id="diagGwLoss">0%</strong></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">External Internet Ping (1.1.1.1)</div>
+                <div class="kpi-value up-color" id="diagNetRtt">—</div>
+                <div class="kpi-sub">Packet Loss: <strong id="diagNetLoss">0%</strong></div>
+              </div>
+            </div>
+
+            <div class="psec-grid-2" style="margin-bottom:14px">
+              <div class="parental-card" style="margin-top:0">
+                <div class="parental-top">
+                  <div>
+                    <div class="lan-title">🗺️ Visual Route Tracer</div>
+                    <div class="lan-subtitle">Inspect hop-by-hop latency to any target host</div>
+                  </div>
+                  <div class="custom-block-box">
+                    <input type="text" id="tracerouteInput" value="1.1.1.1" placeholder="Domain or IP" style="width:145px" />
+                    <button id="runTracerouteBtn" class="btn-primary-sm">Trace Route</button>
+                  </div>
+                </div>
+                <div class="table-wrapper">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Hop</th>
+                        <th>Router IP / Host</th>
+                        <th>Provider</th>
+                        <th>Country</th>
+                        <th class="num">Latency</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tracerouteTableBody">
+                      <tr><td colspan="5" style="text-align:center;padding:18px;color:var(--text-muted)">Enter a domain or IP and click "Trace Route".</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="parental-card" style="margin-top:0">
+                <div class="parental-top">
+                  <div>
+                    <div class="lan-title">⚡ DNS Resolver Benchmark</div>
+                    <div class="lan-subtitle">Compare lookup latency across major DNS providers</div>
+                  </div>
+                  <button id="runDnsBenchBtn" class="btn-primary-sm">Run Benchmark</button>
+                </div>
+                <div class="table-wrapper">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>DNS Provider</th>
+                        <th>Server IP</th>
+                        <th class="num">Avg Latency</th>
+                        <th class="num">Best</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dnsBenchTableBody">
+                      <tr><td colspan="4" style="text-align:center;padding:18px;color:var(--text-muted)">Click "Run Benchmark" to test DNS resolvers.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="parental-card" style="margin-top:0">
+              <div class="parental-top">
+                <div>
+                  <div class="lan-title">🔓 Open Listening Ports on This PC</div>
+                  <div class="lan-subtitle">Audit active TCP/UDP listening sockets and LAN/WAN exposure</div>
+                </div>
+                <button id="refreshPortsBtn" class="btn-secondary">↻ Rescan Listening Ports</button>
+              </div>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Port &amp; Protocol</th>
+                      <th>Process / Application</th>
+                      <th>Bind Interface</th>
+                      <th>Security Exposure</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="openPortsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 9: SPEEDTEST -->
+          <section id="tab-speedtest" class="tab-view">
+            <div class="speedtest-layout">
+              <div class="speedtest-hero">
+                <div class="speedtest-gauge-box">
+                  <div class="st-phase-badge" id="stPhaseLabel">Ready to Test</div>
+                  <div class="st-big-number" id="stLiveMbps">—</div>
+                  <div class="st-unit">Mbps <span id="stLiveMBps" class="st-sub-unit"></span></div>
+                  <div class="st-progress-track">
+                    <div class="st-progress-bar" id="stProgressBar" style="width: 0%"></div>
+                  </div>
+                  <button id="startSpeedtestBtn" class="btn-speedtest">Start Speedtest</button>
+                </div>
+
+                <div class="speedtest-metrics-grid">
+                  <div class="st-metric-card">
+                    <div class="kpi-label">Download Throughput</div>
+                    <div class="st-metric-val down-color" id="stDownMbps">—</div>
+                    <div class="kpi-sub" id="stDownMBps">Real transfer rate: —</div>
+                  </div>
+                  <div class="st-metric-card">
+                    <div class="kpi-label">Upload Throughput</div>
+                    <div class="st-metric-val up-color" id="stUpMbps">—</div>
+                    <div class="kpi-sub" id="stUpMBps">Real transfer rate: —</div>
+                  </div>
+                  <div class="st-metric-card">
+                    <div class="kpi-label">Latency &amp; Jitter</div>
+                    <div class="st-metric-val" id="stPingVal">—</div>
+                    <div class="kpi-sub" id="stJitterVal">Jitter: —</div>
+                  </div>
+                  <div class="st-metric-card">
+                    <div class="kpi-label">ISP &amp; Edge Node</div>
+                    <div class="st-metric-text" id="stIspVal">—</div>
+                    <div class="kpi-sub" id="stServerVal">Server: Cloudflare Edge</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="st-history-section">
+                <h3 class="section-heading">Previous Speedtest Runs</h3>
+                <div class="table-wrapper">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Timestamp</th>
+                        <th class="num">Download ↓</th>
+                        <th class="num">Upload ↑</th>
+                        <th class="num">Ping</th>
+                        <th class="num">Jitter</th>
+                        <th>ISP</th>
+                        <th>Test Server</th>
+                      </tr>
+                    </thead>
+                    <tbody id="speedtestHistoryBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <!-- Right-Side Slide-Over Inspector Drawer -->
+        <aside id="inspectorDrawer" class="inspector-drawer hidden">
+          <div class="inspector-header">
+            <div class="inspector-title-wrap">
+              <span class="inspector-dot"></span>
+              <h3>Deep Inspector</h3>
+            </div>
+            <button id="closeInspectorBtn" class="icon-btn" title="Close Inspector (Esc)">✕</button>
+          </div>
+          <div id="inspectorBody" class="inspector-body"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=35"></script>
+</body>
+</html>

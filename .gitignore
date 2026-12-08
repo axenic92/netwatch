@@ -1,0 +1,25 @@
+# Runtime database & local monitoring data (contains connection logs & router credentials)
+data/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Python bytecode & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# Environment variables & local secrets
+.env
+.env.*
+
+# Editor / OS files
+.DS_Store
+*.swp
+*~
